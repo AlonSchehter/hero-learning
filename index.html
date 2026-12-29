@@ -158,6 +158,24 @@ html.laser-cursor :is(button,a,[role="button"],select,summary):not(:disabled):ho
 
 
 
+  <style>.en-word{cursor:help;border-radius:.13em;touch-action:manipulation;-webkit-touch-callout:none}
+.en-word:focus-visible{outline:2px solid #c87a23;outline-offset:2px}
+.en-word:is(:hover,:focus-visible,.en-reading){text-decoration:underline dotted #b58043 .065em;text-underline-offset:.14em}
+#en-meaning{
+  position:fixed;z-index:1000;pointer-events:none;width:max-content;max-width:min(290px,calc(100vw - 16px));
+  padding:6px 13px;background:#21364a;color:#fff8df;border:1px solid #e2bd7b;border-radius:10px;
+  font:700 clamp(16px,1.45vw,20px)/1.35 Arial,sans-serif;box-shadow:0 3px 11px #1b152b40;text-align:center;
+}
+#en-meaning small{display:block;color:#f6dca1;font-size:.84em;font-weight:500;margin-top:2px}
+#en-meaning:after{
+  content:"";position:absolute;left:var(--pointer);bottom:-5px;width:8px;height:8px;
+  background:inherit;transform:translateX(-50%) rotate(45deg);border:solid #e2bd7b;border-width:0 1px 1px 0;
+}
+#en-meaning.en-below:after{top:-5px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
+#en-meaning.en-stones:after{display:none}
+#sorcery-screen .sb-stone.en-reading{outline:2px solid #c87a23;outline-offset:2px}
+</style>
+  
   <style>/* Singular and plural · kingdom classroom */
 #plurals-screen{--forest:#15463f;--paper:#fffdf4;--ochre:#bd7b2e;--rim:#d6d6bf;--pad:clamp(10px,1.55vw,28px);--gap:clamp(8px,1.6vh,17px);--rad:18px;display:flex;flex-direction:column;height:100dvh;color:#183f3c;background:#f0efe4;overflow:hidden;isolation:isolate}
 #plurals-screen[hidden],#plurals-screen [hidden]{display:none!important}
@@ -853,6 +871,7 @@ body.pl-drag-active,body.pl-drag-active *{cursor:grabbing!important;user-select:
 </style>
   
   
+  
 </head>
 <body>
   <div class="shell">
@@ -1091,18 +1110,32 @@ window.HeroArt = (() => {
 (function(){
   'use strict';
   const rules = ['+s', '+es', 'y → ies', 'f / fe → ves', 'Special'];
-  // Keep each singular as its stable save key. Spellings are explicit in both directions.
+  const ruleHints=['מוסיפים s','מוסיפים es','מחליפים y ב־ies','מחליפים f או fe ב־ves','צורת רבים מיוחדת'];
+  // Index by the singular, even when the two English forms are identical.
   const groups = [
-    ['sword/swords','crown/crowns','book/books','dragon/dragons','horse/horses','apple/apples','rabbit/rabbits'],
-    ['box/boxes','fox/foxes','witch/witches','brush/brushes','dish/dishes','glass/glasses'],
-    ['fairy/fairies','baby/babies','berry/berries','city/cities','butterfly/butterflies'],
-    ['wolf/wolves','leaf/leaves','knife/knives','shelf/shelves','elf/elves'],
-    ['man/men','woman/women','child/children','tooth/teeth','mouse/mice','fish/fish','sheep/sheep']
+    [
+      ['sword','swords','חרב','חרבות',true],['crown','crowns','כתר','כתרים'],
+      ['book','books','ספר','ספרים'],['dragon','dragons','דרקון','דרקונים'],
+      ['horse','horses','סוס','סוסים'],['apple','apples','תפוח','תפוחים'],['rabbit','rabbits','ארנב','ארנבים']
+    ],[
+      ['box','boxes','קופסה','קופסאות',true],['fox','foxes','שועל','שועלים'],
+      ['witch','witches','מכשפה','מכשפות',true],['brush','brushes','מברשת','מברשות',true],
+      ['dish','dishes','צלחת','צלחות',true],['glass','glasses','כוס','כוסות',true]
+    ],[
+      ['fairy','fairies','פיה','פיות',true],['baby','babies','תינוק','תינוקות'],
+      ['berry','berries','פרי יער','פירות יער'],['city','cities','עיר','ערים',true],
+      ['butterfly','butterflies','פרפר','פרפרים']
+    ],[
+      ['wolf','wolves','זאב','זאבים'],['leaf','leaves','עלה','עלים'],
+      ['knife','knives','סכין','סכינים',true],['shelf','shelves','מדף','מדפים'],['elf','elves','שדון','שדונים']
+    ],[
+      ['man','men','גבר','גברים'],['woman','women','אישה','נשים',true],['child','children','ילד','ילדים'],
+      ['tooth','teeth','שן','שיניים',true],['mouse','mice','עכבר','עכברים'],
+      ['fish','fish','דג','דגים'],['sheep','sheep','כבשה','כבשים',true]
+    ]
   ];
-  const words = groups.flatMap((group,rule)=>group.map(pair=>{
-    const [one,many]=pair.split('/');
-    return {one,many,rule};
-  }));
+  const words = groups.flatMap((group,rule)=>group.map(([one,many,heOne,heMany,feminine=false])=>
+    ({one,many,heOne,heMany,feminine,rule})));
   const byId = Object.fromEntries(words.map(w=>[w.one,w]));
   const shields = { 'wooden-shield':'מגן עץ', 'golden-shield':'מגן זהב' };
   const target = q => byId[q.id][q.reverse ? 'one' : 'many'];
@@ -1153,7 +1186,7 @@ window.HeroArt = (() => {
     }
     return state;
   }
-  window.PluralLesson = {title:'אנגלית: יחיד/רבים',id:'kingdom-plurals',words,byId,rules,shields,grade,target,prize,initial,validate};
+  window.PluralLesson = {title:'אנגלית: יחיד/רבים',id:'kingdom-plurals',words,byId,rules,ruleHints,shields,grade,target,prize,initial,validate};
 })();
 
 </script>
@@ -1221,11 +1254,13 @@ window.HeroArt = (() => {
   }
   function validate(raw,fail){
     if(!raw||typeof raw!=='object'||Array.isArray(raw))fail();
-    const {points,coinsAwarded,potionAwarded,question,wrong}=raw;
+    // Older saves awarded one point on every page, even after a correction.
+    const {points,pages=points,coinsAwarded,potionAwarded,question,wrong}=raw;
     if(!Number.isSafeInteger(points)||points<0||points>1e9 ||
+       !Number.isSafeInteger(pages)||pages<points||pages>1e9 ||
        coinsAwarded!==Math.floor(points/50)||potionAwarded!==(points>=50)||!lookup.has(question) ||
        !Number.isInteger(wrong)||wrong< -1||wrong>=answers.length||wrong===lookup.get(question).answer)fail();
-    return {points,coinsAwarded,potionAwarded,question,wrong};
+    return {points,pages,coinsAwarded,potionAwarded,question,wrong};
   }
   function active(learner){
     const d=HeroStore.read();
@@ -1237,20 +1272,23 @@ window.HeroArt = (() => {
     const player=active(learner);
     if(player.sorcery)return player;
     return HeroStore.updateProfile(learner,p=>{
-      p.sorcery ||= {points:0,coinsAwarded:0,potionAwarded:false,question:draw(null,random).id,wrong:-1};
+      p.sorcery ||= {points:0,pages:0,coinsAwarded:0,potionAwarded:false,question:draw(null,random).id,wrong:-1};
     });
   }
   function answer(learner,token,key,choice,random=Math.random){
     active(learner);
     if(!Number.isInteger(choice)||choice<0||choice>=answers.length)throw Error('יש לבחור אבן.');
-    let correct=false,coin=false,prize=false;
+    let correct=false,earned=0,coin=false,prize=false;
     const player=HeroStore.updateProfile(learner,p=>{
       const s=p.sorcery;
-      if(p.deleted||!s||token!==s.points||s.question!==key)throw Error('העמוד השתנה. יש לפתוח שוב את הספר.');
+      if(p.deleted||!s||token!==s.pages||s.question!==key)throw Error('העמוד השתנה. יש לפתוח שוב את הספר.');
       const q=lookup.get(s.question);
       correct=choice===q.answer||HeroStore.alwaysSuccess(p);
       if(!correct){s.wrong=choice;return;}
-      s.points++;
+      // The page token advances even if a saved mistake rules out the point.
+      earned=s.wrong===-1?1:0;
+      s.points+=earned;
+      s.pages++;
       s.question=draw(q,random).id;s.wrong=-1;
       const due=Math.floor(s.points/50);
       if(due>s.coinsAwarded){
@@ -1262,9 +1300,9 @@ window.HeroArt = (() => {
           p.inventory.potions.push({id:potion,name:'שיקוי ריחוף'});prize=true;
         }
       }
-      p.progress[id]={status:'started',completedActivities:s.points,updatedAt:new Date().toISOString()};
+      p.progress[id]={status:'started',completedActivities:s.pages,updatedAt:new Date().toISOString()};
     });
-    return {player,correct,coin,prize};
+    return {player,correct,earned,coin,prize};
   }
   window.SorceryLesson={id,title,potion,answers,scenes,lookup,draw,validate,enter,answer};
 })();
@@ -2957,6 +2995,95 @@ window.VocabularyArt=(()=>{
 
 </script>
 <script>
+// Shared offline Hebrew glosses. Only fixed lesson text is passed to word().
+window.WordHelp=(()=>{
+  'use strict';
+  const tip=document.createElement('div');
+  tip.id='en-meaning';tip.dir='rtl';tip.lang='he';tip.hidden=true;
+  tip.setAttribute('role','tooltip');
+  const word=(text,he,example='')=>
+    `<span class="en-word" tabindex="0" data-he="${he}" data-example="${example}">${text}</span>`;
+  const find=el=>el?.closest?.('[data-he]');
+  let current=null,press=null;
+  function hide(){
+    if(press)clearTimeout(press.timer);
+    press=null;
+    if(!current)return;
+    current.removeAttribute('aria-describedby');
+    current.classList.remove('en-reading');
+    current=null;
+    tip.hidden=true;
+  }
+  function show(el){
+    if(!el||el===current||!el.isConnected)return;
+    current?.removeAttribute('aria-describedby');
+    current?.classList.remove('en-reading');
+    current=el;
+    el.setAttribute('aria-describedby',tip.id);
+    el.classList.add('en-reading');
+    tip.textContent=el.dataset.he;
+    if(el.dataset.example){
+      const note=document.createElement('small');
+      note.textContent=el.dataset.example;tip.append(note);
+    }
+    // The demo dialog is on the browser's top layer.
+    (el.closest('dialog')||document.body).append(tip);
+    tip.hidden=false;
+    // Keep the whole sentence and both rows of answers readable while looking up a word.
+    const stones=el.closest('#sb-stones');
+    const anchor=stones||el.closest('#sb-text')||(el.matches('.pl-card')&&el.querySelector('strong'))||el;
+    const box=anchor.getBoundingClientRect(),target=el.getBoundingClientRect();
+    const x=target.left+target.width/2,w=tip.offsetWidth,h=tip.offsetHeight;
+    const left=Math.min(innerWidth-w-8,Math.max(8,x-w/2));
+    const below=box.top<h+16||((stones||el.matches('.pl-tag'))&&box.bottom+h+18<=innerHeight);
+    tip.classList.toggle('en-stones',!!stones);
+    tip.style.left=left+'px';
+    tip.style.top=(below?Math.min(innerHeight-h-8,box.bottom+9):box.top-h-9)+'px';
+    tip.style.setProperty('--pointer',Math.min(w-12,Math.max(12,x-left))+'px');
+    tip.classList.toggle('en-below',below);
+  }
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='touch'&&!e.buttons)show(find(e.target));
+  });
+  document.addEventListener('pointerout',e=>{
+    if(e.pointerType!=='touch'&&current&&find(e.relatedTarget)!==current)hide();
+  });
+  document.addEventListener('focusin',e=>{
+    if(e.target.matches(':focus-visible'))show(find(e.target));
+  });
+  document.addEventListener('focusout',e=>{if(e.target===current)hide();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current){hide();e.preventDefault();}});
+  document.addEventListener('pointerdown',hide,true);
+  // Tap plain text. Hold an answer or a draggable card to read it without playing it.
+  document.addEventListener('touchstart',e=>{
+    const el=find(e.target);
+    if(!el||e.touches.length!==1)return;
+    const {clientX:x,clientY:y}=e.touches[0];
+    press={x,y,el};
+    if(el.closest('button:enabled'))press.timer=setTimeout(()=>show(el),420);
+    else show(el);
+  },{passive:true,capture:true});
+  document.addEventListener('touchmove',e=>{
+    if(press&&Math.hypot(e.touches[0].clientX-press.x,e.touches[0].clientY-press.y)>=6)hide();
+  },{passive:true,capture:true});
+  document.addEventListener('touchend',e=>{
+    if(!press)return;
+    clearTimeout(press.timer);
+    if(current===press.el){
+      e.preventDefault();
+      e.stopPropagation(); // Also suppress the practice board's custom tap.
+    }
+    press=null;
+  },{passive:false,capture:true});
+  document.addEventListener('touchcancel',hide);
+  document.addEventListener('contextmenu',e=>{if(press&&find(e.target))e.preventDefault();});
+  document.addEventListener('close',hide,true);
+  for(const event of ['hashchange','resize','blur','pagehide'])addEventListener(event,hide);
+  return {word,hide};
+})();
+
+</script>
+<script>
 (function(){
   'use strict';
   const C=PluralLesson, S=HeroStore;
@@ -3025,8 +3152,8 @@ window.VocabularyArt=(()=>{
         if(S.alwaysSuccess(p))q.places[i]=rule;
         if(!q.locked[i]&&q.places[i]===rule){
           q.locked[i]=true;
-          // Each card earns its point once, including after a correction.
-          earned++;
+          // All six cards are submitted together. Later checks only lock corrections.
+          if(!q.checked)earned++;
         }
       });
       q.checked=true;
@@ -3360,6 +3487,8 @@ window.VocabularyArt=(()=>{
   const screen=document.createElement('section');
   screen.id='plurals-screen'; screen.dir='rtl'; screen.hidden=true;
   const number=['','One','Two','Three','Four','Five'];
+  const {word}=WordHelp;
+  const numberHe=[['','אחד','שניים','שלושה','ארבעה','חמישה'],['','אחת','שתיים','שלוש','ארבע','חמש']];
   const home='#plurals',duel='#plurals/test';
   const star=`<svg aria-hidden="true" viewBox="0 0 32 32"><path d="M16 2L20 11L30 12L23 19L25 29L16 24L7 29L9 19L2 12L12 11Z" fill="#f4b749" stroke="#ab6b25" stroke-width="1.7" stroke-linejoin="round"/><path d="M16 5L16 16L5 13L13 12Z" fill="#fff0a3"/></svg>`;
   const coin=`<svg aria-hidden="true" viewBox="0 0 36 36"><circle cx="18" cy="19" r="15" fill="#d99123" stroke="#92531b" stroke-width="1.6"/><circle cx="18" cy="17" r="14" fill="#ffdb59" stroke="#e3a12c" stroke-width="1.5"/><circle cx="18" cy="17" r="10" fill="#efac2f" stroke="#fff1a1" stroke-width="1.6"/><path d="M18 9L23 17L18 25L13 17Z" fill="#fff4ae"/></svg>`;
@@ -3386,7 +3515,7 @@ window.VocabularyArt=(()=>{
         <div class="pl-yard" id="pl-yard">
           <div class="pl-cards" id="pl-cards" dir="ltr" lang="en"></div>
           <div class="pl-targets" id="pl-targets" dir="ltr" lang="en">
-            ${C.rules.map((rule,i)=>`<button data-rule="${i}" aria-label="${rule}">${badge(i)}</button>`).join('')}
+            ${C.rules.map((rule,i)=>`<button data-rule="${i}" data-he="${C.ruleHints[i]}" aria-label="${rule}">${badge(i)}</button>`).join('')}
           </div>
         </div>
       </section>
@@ -3417,13 +3546,13 @@ window.VocabularyArt=(()=>{
     <div class="pl-demo-title"><h2 id="pl-demo-title">מיון לפי צורת הרבים</h2><button id="pl-close" aria-label="סגירה">×</button></div>
     <div class="pl-demo-area" dir="ltr" lang="en">
      <div class="pl-examples">
-      ${['sword','crown'].map((id,i)=>`<div class="pl-example ex${i}">${pic(id)}<b>${id}</b><strong>+s</strong></div>`).join('')}
+      ${['sword','crown'].map((id,i)=>`<div class="pl-example ex${i}">${pic(id)}<b>${word(id,C.byId[id].heOne)}</b><strong>+s</strong></div>`).join('')}
      </div>
      <div class="pl-demo-shields">${badge(0)}${badge(1)}</div>
      <div class="pl-sample first">${pic('sword')}</div><div class="pl-sample second">${pic('crown')}</div>
      <div class="pl-demo-pointer"><svg viewBox="0 0 40 50" aria-hidden="true"><path d="M4 3L35 28L22 29L29 43L21 47L14 32L4 40Z" fill="white" stroke="#21463c" stroke-width="3" stroke-linejoin="round"/></svg></div>
     </div>
-    <div class="pl-demo-bottom"><p>אפשר לגרור כמה מילים לאותו מגן.</p><button class="pl-button" id="pl-understood">הבנתי</button></div>
+    <div class="pl-demo-bottom"><p>אפשר לגרור כמה מילים לאותו מגן.<br>נקודה לכל מילה נכונה בבדיקה הראשונה.</p><button class="pl-button" id="pl-understood">הבנתי</button></div>
    </dialog>`;
   document.body.append(screen);
   const $=id=>screen.querySelector('#pl-'+id);
@@ -3488,17 +3617,18 @@ window.VocabularyArt=(()=>{
     $('targets').classList.toggle('pl-ready',index>=0);
   }
   function renderPractice(){
+    WordHelp.hide();
     const q=state().practice,done=q.locked.every(Boolean);
-    $('instruct').textContent=done?'כל המילים במקום!':q.checked?'כמעט! נסו שוב במילים שסומנו.':'גררו כל מילה למגן המתאים';
+    $('instruct').textContent=done?'כל המילים במקום!':q.checked?'כמעט! נסו שוב במילים שסומנו.':'גררו כל מילה למגן. ניקוד בבדיקה הראשונה בלבד.';
     $('sort').textContent=done?'סיבוב נוסף':'בדיקה';
     $('sort').disabled=!done&&q.places.includes(-1);
     $('cards').innerHTML=q.ids.map((id,i)=>{
       const rule=q.places[i],correct=q.locked[i],w=C.byId[id];
       const label=correct?w.many:rule===-1?'':C.rules[rule];
-      return `<button type="button" data-index="${i}" class="pl-card ${correct?'pl-correct':q.checked?'pl-wrong':''}" ${correct?'disabled':''}
+      return `<button type="button" data-index="${i}" data-he="${w.heOne}" class="pl-card ${correct?'pl-correct':q.checked?'pl-wrong':''}" ${correct?'disabled':''}
        style="--pl-stamp:${A.colors[rule]?.[1]||'#819395'}" aria-pressed="false">
         <span class="pl-icon">${pic(id)}</span><strong>${id}</strong>
-        <span class="pl-tag ${rule<0?'pl-blank':''}">${label}</span>${correct?'<i>✓</i>':''}
+        <span class="pl-tag ${rule<0?'pl-blank':''}" ${label?`data-he="${correct?w.heMany:C.ruleHints[rule]}"`:''}>${label}</span>${correct?'<i>✓</i>':''}
       </button>`;
     }).join('');
     for(const el of $('targets').children)el.disabled=done;
@@ -3511,6 +3641,7 @@ window.VocabularyArt=(()=>{
       profile=M.place(learner,q.token,index,rule);
       const card=$('cards').children[index],tag=card.querySelector('.pl-tag');
       tag.textContent=C.rules[rule]||'';
+      if(rule<0)delete tag.dataset.he;else tag.dataset.he=C.ruleHints[rule];
       card.style.setProperty('--pl-stamp',A.colors[rule]?.[1]||'#819395');
       tag.classList.toggle('pl-blank',rule<0);
       card.classList.remove('pl-wrong');
@@ -3621,13 +3752,16 @@ window.VocabularyArt=(()=>{
     }
     const r=M.check(learner,q.token);
     reward(r.profile);renderPractice();tone(r.done||r.earned>0);
-    if(r.earned)$('instruct').textContent+='  \u2066+'+r.earned+'\u2069';
+    if(!q.checked)$('instruct').textContent+='  \u2066+'+r.earned+'\u2069';
+    else if(r.done)$('instruct').textContent='תיקון נכון! ללא ניקוד נוסף.';
     focus(r.done?$('sort'):$('cards').querySelector('.pl-wrong'));
   });
 
   function prompt(q){
-    const w=C.byId[q.id],a=q.reverse?number[q.count]:'One',b=q.reverse?'One':number[q.count];
-    return [a+' '+(q.reverse?w.many:w.one),b];
+    const w=C.byId[q.id],he=numberHe[Number(w.feminine)];
+    const count=n=>word(number[n],he[n]);
+    const one=word(w.one,w.heOne),many=word(w.many,w.heMany);
+    return q.reverse ? [count(q.count)+' '+many,count(1),one] : [count(1)+' '+one,count(q.count),many];
   }
   function track(t){
     $('step').textContent=Math.min(10,t.answers.length+1)+' / 10';
@@ -3637,15 +3771,16 @@ window.VocabularyArt=(()=>{
     }).join('');
   }
   function ask(){
+    WordHelp.hide();
     const t=state().test,i=t.answers.length,q=t.questions[i];
     if(!q){results();return;}
     const [a,b]=prompt(q);
     $('arena').className='pl-arena';
     $('img').innerHTML=pic(q.id);
-    $('from').textContent=a;
-    $('to').textContent=b;
+    $('from').innerHTML=a;
+    $('to').innerHTML=b;
     $('answer').value=t.draft;
-    $('answer').setAttribute('aria-label',a+' → '+b+' …');
+    $('answer').setAttribute('aria-label',$('from').textContent+' → '+$('to').textContent+' …');
     $('answer').readOnly=false;
     $('answer').removeAttribute('aria-invalid');
     $('submit').disabled=false;
@@ -3686,7 +3821,7 @@ window.VocabularyArt=(()=>{
       $('submit').disabled=true;
       $('answer').setAttribute('aria-invalid',String(!r.ok));
       $('hit').className=r.ok?'pl-hit-good':'pl-hit-bad';
-      $('hit').textContent=r.ok?'פגיעה!  \u2066+1\u2069':'התשובה הנכונה היא '+C.target(t.questions[i]);
+      $('hit').innerHTML=r.ok?'פגיעה!  \u2066+1\u2069':'התשובה הנכונה היא '+prompt(t.questions[i])[2];
       $('arena').classList.add(r.ok?'pl-strike':'pl-counter');
       tone(r.ok);
       if(next.answers.length===10){
@@ -3698,6 +3833,7 @@ window.VocabularyArt=(()=>{
     });
   };
   function results(){
+    WordHelp.hide();
     const s=state(),t=s.test,total=C.grade(t),item=C.prize(total),wearing=profile.equippedShield===item;
     locked=false;
     $('exam').hidden=true;
@@ -3710,9 +3846,9 @@ window.VocabularyArt=(()=>{
       <div class="pl-grade-value" dir="ltr"><strong>${total*10}</strong><small>${total} / 10</small></div>
      </div>
      <div class="pl-review" dir="ltr" lang="en">${t.questions.map((q,i)=>{
-       const [from,to]=prompt(q),a=t.answers[i];
+       const [from,to,answer]=prompt(q),a=t.answers[i];
        return `<div class="${a.ok?'pl-right':'pl-missed'}">
-        <b>${a.ok?'✓':'×'}</b><span>${from}</span>${arrow}<span>${to} <strong>${C.target(q)}</strong></span>${a.ok?'':'<del></del>'}</div>`;
+        <b>${a.ok?'✓':'×'}</b><span>${from}</span>${arrow}<span>${to} <strong>${answer}</strong></span>${a.ok?'':'<del></del>'}</div>`;
      }).join('')}</div>
      <div class="pl-result-actions">
        ${item?`<button id="pl-wear" class="pl-soft">${wearing?'הסרת המגן':'שימוש במגן'}</button>`:''}
@@ -4068,9 +4204,63 @@ window.VocabularyArt=(()=>{
 
 </script>
 <script>
+window.SorceryMeanings=(()=>{
+  'use strict';
+  const {word}=WordHelp;
+  const words={
+    I:'אני',He:'הוא',She:'היא',We:'אנחנו',Nili:'נילי',and:'וְ־',
+    wizard:'קוסם',knight:'אבירה',knights:'אבירים',
+    potion:'שיקוי',potions:'שיקויים',book:'ספר',books:'ספרים',
+    chest:'תיבה',chests:'תיבות',cat:'חתול',cats:'חתולים',dragon:'דרקון',dragons:'דרקונים',
+    in:'בְּ־, בתוך',on:'על',inside:'בתוך',under:'מתחת ל־',
+    the:'הַ־ (ה״א הידיעה)',a:'לפני שם עצם ביחיד בלי ה״א הידיעה',
+    forest:'יער',boat:'סירה',bridge:'גשר',snow:'שלג',rain:'גשם',garden:'גן',rainbow:'קשת בענן',
+    castle:'טירה',stars:'כוכבים',grass:'דשא'
+  };
+  const phrases={
+    'in the forest':'ביער','in a boat':'בסירה','on the bridge':'על הגשר',
+    'in the snow':'בשלג','in the rain':'בגשם','in the garden':'בגן',
+    'under a rainbow':'מתחת לקשת בענן','inside the castle':'בתוך הטירה',
+    'under the stars':'מתחת לכוכבים','on the grass':'על הדשא',
+    'The wizard':'הקוסם','The knight':'האבירה','The knights':'האבירים','Nili and I':'נילי ואני'
+  };
+  const adjectives={
+    blue:['כחול','כחולים'],green:['ירוק','ירוקים'],red:['אדום','אדומים'],purple:['סגול','סגולים'],
+    sleeping:['ישן','ישנים'],awake:['ער','ערים'],flying:['עף','עפים'],
+    open:['פתוחה','פתוחות'],closed:['סגורה','סגורות']
+  };
+  // Hebrew often omits the present-tense copula. Show it in a natural example
+  // independent of the picture, so a lookup never discloses the missing verb.
+  const forms={
+    am:['להיות (עם I)','I am here','אני כאן'],
+    is:['להיות (ביחיד)','She is here','היא כאן'],
+    are:['להיות (ברבים או עם you)','We are here','אנחנו כאן'],
+    'am not':['לא (עם I)','I am not here','אני לא כאן'],
+    "isn't":['לא (קיצור של is not)',"She isn't here",'היא לא כאן'],
+    "aren't":['לא (קיצור של are not)',"We aren't here",'אנחנו לא כאן']
+  };
+  function verb(text){
+    const [he,en,example]=forms[text];
+    return [he,example+'  ·  \u2066'+en+'\u2069'];
+  }
+  function sentence(text,q,player){
+    const chest=q.thing==='chest';
+    const pronouns={It:chest?'היא':'הוא',They:chest?'הן':'הם',You:player.gender==='girl'?'את':'אתה'};
+    const phrase=phrases[text]||(text.startsWith('The ')?'ה'+words[text.slice(4)]:'');
+    return text.split(' ').map(token=>{
+      const he=pronouns[token]||words[token]||words[token.toLowerCase()]||adjectives[token]?.[q.count-1];
+      return he?word(token,he,phrase):token;
+    }).join(' ');
+  }
+  return {verb,sentence};
+})();
+
+</script>
+<script>
 (function(){
   'use strict';
   const C=SorceryLesson,A=SorceryArt,H=HeroAvatar,S=HeroStore;
+  const {verb,sentence}=SorceryMeanings;
   const screen=document.createElement('section');
   screen.id='sorcery-screen';screen.dir='rtl';screen.hidden=true;
   const $=name=>screen.querySelector('#sb-'+name);
@@ -4127,7 +4317,7 @@ window.VocabularyArt=(()=>{
   <header class="sb-head">
     <a href="#" class="sb-exit"><svg viewBox="0 0 26 22" aria-hidden="true"><path d="M3 11H23M14 2L23 11L14 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> לממלכה שלי</a>
     <h1>${C.title}</h1>
-    <div class="sb-brand" dir="ltr" lang="en">${icon}<span>am · is · are</span></div>
+    <div class="sb-brand" dir="ltr" lang="en">${icon}<span>${C.answers.slice(0,3).map(text=>WordHelp.word(text,...verb(text))).join(' · ')}</span></div>
   </header>
   <div class="sb-layout">
     <aside class="sb-guide">
@@ -4168,6 +4358,11 @@ window.VocabularyArt=(()=>{
   document.body.append(screen);
 
   const buttons=[...$('stones').querySelectorAll('button')];
+  buttons.forEach((button,i)=>{
+    const [he,example]=verb(C.answers[i]);
+    button.dataset.he=he;
+    button.dataset.example=example;
+  });
   const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
   let player,shown,busy=true,timer=null,sound=null;
   function delay(fn,ms){clearTimeout(timer);timer=setTimeout(fn,ms);}
@@ -4197,18 +4392,20 @@ window.VocabularyArt=(()=>{
       button.classList.toggle('sb-bad',!done&&i===choice);
       button.classList.toggle('sb-good',done&&i===choice);
     });
-    $('blank').textContent=done?C.answers[choice]:'';
+    $('blank').innerHTML=done?WordHelp.word(C.answers[choice],...verb(C.answers[choice])):'';
     if(done)return;
     const wrong=choice>=0;
     screen.classList.toggle('sb-retry',wrong);
     $('feedback').textContent=!wrong?'':(choice%3===shown.answer%3?'כמעט! כדאי לבדוק שוב את האיור.':'כמעט! למי מתייחס המשפט?');
   }
   function render(){
+    WordHelp.hide();
     const s=player.sorcery;
     shown=C.lookup.get(s.question);
     screen.classList.remove('sb-cast','sb-coin');
     $('scene').innerHTML=A.picture(shown,player);
-    $('subject').textContent=shown.subject;$('tail').textContent=shown.words+'.';
+    $('subject').innerHTML=sentence(shown.subject,shown,player);
+    $('tail').innerHTML=sentence(shown.words,shown,player)+'.';
     mark(s.wrong);fit();
   }
   function fit(){
@@ -4231,10 +4428,11 @@ window.VocabularyArt=(()=>{
   }
   function choose(i){
     if(busy||screen.hidden||!player||!shown)return;
+    WordHelp.hide();
     busy=true;
     try{
       $('error').textContent='';
-      const r=C.answer(player.id,player.sorcery.points,shown.id,i);
+      const r=C.answer(player.id,player.sorcery.pages,shown.id,i);
       player=r.player;
       chime(r.correct);
       if(!r.correct){
@@ -4246,7 +4444,7 @@ window.VocabularyArt=(()=>{
       mark(shown.answer,true);
       screen.classList.add('sb-cast');
       screen.classList.toggle('sb-coin',r.coin);
-      $('feedback').textContent=r.coin?'זכית במטבע זהב!':'קסם מוצלח!  \u2066+1\u2069';
+      $('feedback').textContent=r.coin?'זכית במטבע זהב!':r.earned?'קסם מוצלח!  \u2066+1\u2069':'תיקון נכון! ללא נקודה';
       tally();
       if(r.prize)delay(()=>$('prize').showModal(),1650);
       else delay(turn,r.coin?2400:2000);
@@ -4280,7 +4478,7 @@ window.VocabularyArt=(()=>{
       if(!id||!d.profiles.some(p=>p.id===id&&!p.deleted)){location.hash='';return;}
       H.enter(id,C.id);player=C.enter(id);
       const girl=player.gender==='girl';
-      $('story').textContent=`שלום, ${player.name}! בשיעור היום נלמד להחיות איורים. ${girl?'הביטי בתמונה ובחרי':'הבט בתמונה ובחר'} את אבן הקסם שמשלימה את המשפט.`;
+      $('story').textContent=`שלום, ${player.name}! בשיעור היום נלמד להחיות איורים. ${girl?'הביטי בתמונה ובחרי':'הבט בתמונה ובחר'} את אבן הקסם שמשלימה את המשפט. נקודה רק בניסיון הראשון.`;
       tally();render();busy=false;
     }catch(e){$('error').textContent=e.message;}
   }
